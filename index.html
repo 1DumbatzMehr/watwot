@@ -368,7 +368,7 @@ function hRecv(conn, d) {
 
 /* Judge the chosen tiles. Returns {ok, word}. word is set whenever the tile ids are legal. */
 function hJudge(ids) {
-  if (!Array.isArray(ids) || ids.length < 2 || ids.length > H.tiles.length || new Set(ids).size !== ids.length) return { ok: false, word: '', reason: 'few' };
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > H.tiles.length || new Set(ids).size !== ids.length) return { ok: false, word: '', reason: 'few' };
   let w = '';
   for (const id of ids) { const s = typeof id === 'string' ? H.byId.get(id) : null; if (!s) return { ok: false, word: '', reason: 'few' }; w += s.text; }
   const ok = isWord(w);
@@ -404,7 +404,8 @@ function hWord(id, d) {
    plus random letters and decoy syllables. Nothing is highlighted, so players have to work it out. */
 const VOWELS = 'eeeeaaaiiooouuäöü', CONS = 'nnnrrrtttsssllddhhccmmggbbppkkffwwvzj';
 function hMakeRound() {
-  const free = (w, e) => w.length >= MIN_LEN && !H.used.has(w) && !H.words.has(w);
+  const noWordTile = s => s.length < MIN_LEN || !isWord(s); // no tile may be a finished word by itself
+  const free = (w, e) => w.length >= MIN_LEN && !H.used.has(w) && !H.words.has(w) && e.syl.every(noWordTile);
   const build = () => {
     const all = [...DICT.entries()];
     const A = all.filter(([w, e]) => e.cat === 'amazon' && e.syl.length <= 3 && free(w, e));
@@ -427,7 +428,7 @@ function hMakeRound() {
   const pool = [...DICT.entries()].filter(([w]) => !taken.has(w));
   for (let i = 0, guard = 0; i < 3 && guard < 200; guard++) {
     const s = pickOf(pickOf(pool)[1].syl);
-    if (s.length > 1 && !texts.includes(s)) { texts.push(s); i++; }
+    if (s.length > 1 && !texts.includes(s) && noWordTile(s)) { texts.push(s); i++; }
   }
   shuffle(texts);
   H.tiles = texts.map((text, i) => ({ id: 't' + i, text }));
@@ -640,7 +641,7 @@ function changed() {
   renderBox();
   setMsg(''); $('wordbox').classList.remove('valid');
   // live check on the host, no penalty
-  if (R.built.length >= 2) send({ t: 'word', ids: R.built.slice(), probe: true, seq: ++R.seq }); else R.seq++;
+  if (R.built.length >= 1) send({ t: 'word', ids: R.built.slice(), probe: true, seq: ++R.seq }); else R.seq++;
 }
 function renderBox() {
   const chips = $('chips'); chips.textContent = '';
@@ -678,7 +679,7 @@ function onResult(m) {
 
 /* ---- round results (separate UI) ---- */
 const KIND_TEXT = { first: 'first word', valid: '', wrong: 'not a word', repeat: 'already used' };
-const REASON_TEXT = { few: 'use at least 2 tiles', short: 'under 5 letters', nodict: 'not in the dictionaries' };
+const REASON_TEXT = { few: 'pick tiles first', short: 'under 5 letters', nodict: 'not in the dictionaries' };
 function wordRow(s) {
   const li = document.createElement('li');
   li.className = s.kind === 'first' ? 'first' : (s.kind === 'wrong' || s.kind === 'repeat') ? 'bad' : '';

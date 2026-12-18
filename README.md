@@ -4,8 +4,8 @@ Multiplayer word game for up to 20 players. Letters and syllables rain down ever
 
 ## Rules
 - A round lasts 20 seconds. Every player sees the same tiles and the same timer.
-- A word counts if it has at least 5 characters, is built from at least 2 tiles, and is in the English dictionary, the German dictionary, or the Amazon word list.
-- Each round hides three words in the rain: syllables of an Amazon word, syllables of another word, and the letters of a third word. Extra letters and decoy syllables are mixed in. Any other word you can build also counts.
+- A word counts if it has at least 5 characters and is in the English dictionary, the German dictionary, or the Amazon word list.
+- Each round hides three words in the rain: syllables of an Amazon word, syllables of another word, and the letters of a third word. Extra letters and decoy syllables are mixed in. No tile is a finished word by itself. Any other word you can build also counts.
 
 | Event | Points |
 |---|---|
