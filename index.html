@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>WatWot</title>
+<style>
+  :root {
+    --navy: #131A22;
+    --navy2: #232F3E;
+    --blue: #37A6DF;
+    --blue-soft: #8fd3f4;
+    --orange: #FF9900;
+    --text: #EAF2F8;
+    --muted: #8a9bad;
+    --red: #ff6b5e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(1200px 700px at 50% -10%, #2c3e53 0%, var(--navy) 60%); color: var(--text);
+    font-family: "Amazon Ember", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; overflow: hidden; }
+  .screen { display: none; height: 100%; width: 100%; }
+  .screen.active { display: flex; }
+  h1 { font-weight: 300; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 4px; font-size: clamp(28px, 6vw, 44px); }
+  h1 b { color: var(--orange); font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .center { margin: auto; padding: 24px; width: min(94vw, 480px); text-align: center; max-height: 100%; overflow: auto; }
+  .card { background: rgba(35,47,62,.75); border: 1px solid rgba(143,211,244,.18); border-radius: 16px; padding: 20px; margin-bottom: 14px; text-align: left; backdrop-filter: blur(4px); }
+  label { display: block; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--blue-soft); margin-bottom: 6px; }
+  input[type=text] { width: 100%; padding: 12px 14px; font-size: 16px; color: var(--text); background: #0e141b; border: 1px solid #3a4b5e; border-radius: 10px; outline: none; }
+  input[type=text]:focus { border-color: var(--blue); }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 600; color: #0b1118; background: var(--orange); transition: transform .08s, filter .15s; }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: scale(.97); }
+  button.secondary { background: transparent; color: var(--blue-soft); border: 1px solid var(--blue); }
+  button.danger { background: transparent; color: #ff8a80; border: 1px solid #ff8a80; }
+  button:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .err { color: #ff8a80; min-height: 20px; font-size: 14px; margin-top: 8px; }
+  .code { font-size: 44px; letter-spacing: .25em; color: var(--orange); font-weight: 600; text-align: center; margin: 4px 0 8px; }
+  .plist { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+  .plist li { background: var(--navy2); border: 1px solid #3a4b5e; padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+  .small { font-size: 13px; color: var(--muted); }
+
+  /* shared HUD bits */
+  #hud, .hudbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(19,26,34,.85); border-bottom: 1px solid rgba(143,211,244,.2); flex-wrap: wrap; z-index: 5; }
+  .timer { font-size: 30px; font-weight: 600; color: var(--orange); min-width: 64px; font-variant-numeric: tabular-nums; }
+  .timer.low { color: var(--red); }
+  .roundNo { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .1em; }
+  .top3 { display: flex; gap: 6px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  .pill { background: var(--navy2); border: 1px solid #3a4b5e; border-radius: 999px; padding: 4px 12px; font-size: 14px; white-space: nowrap; max-width: 44vw; overflow: hidden; text-overflow: ellipsis; }
+  .pill.gold { border-color: var(--orange); }
+  .you { font-size: 14px; color: var(--blue-soft); white-space: nowrap; }
+  #btnMute { padding: 4px 10px; font-size: 16px; background: transparent; border: 1px solid #3a4b5e; color: var(--text); }
+
+  /* game */
+  #sGame, #sResults { flex-direction: column; }
+  #arena { position: relative; flex: 1; overflow: hidden; }
+  .tile { position: absolute; left: 0; top: 0; height: 38px; padding: 0 14px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #5bbdf0, var(--blue)); color: #06202f; font-weight: 700; font-size: 19px; letter-spacing: .06em; text-transform: uppercase;
+    border-radius: 10px; box-shadow: 0 3px 10px rgba(0,0,0,.4); cursor: pointer; user-select: none; touch-action: manipulation; will-change: transform; white-space: nowrap; }
+  .tile.letter { width: 38px; padding: 0; border-radius: 50%; background: linear-gradient(180deg, #c6e9fb, var(--blue-soft)); }
+  .tile.hidden { display: none; }
+  #wordbox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(94vw, 560px); padding: 12px 14px; border-radius: 18px;
+    background: rgba(19,26,34,.82); border: 2px solid var(--orange); box-shadow: 0 0 24px rgba(255,153,0,.35), inset 0 0 18px rgba(255,153,0,.08);
+    z-index: 3; text-align: center; transition: box-shadow .2s; pointer-events: none; }
+  #wordbox .chip, #wordbox button { pointer-events: auto; }
+  #wordbox.valid { box-shadow: 0 0 40px rgba(255,153,0,.9), inset 0 0 24px rgba(255,153,0,.25); }
+  #wordbox.bad { animation: shake .35s; border-color: var(--red); }
+  @keyframes shake { 25% { transform: translate(-50%,-50%) translateX(-8px);} 75% { transform: translate(-50%,-50%) translateX(8px);} }
+  #boxLabel { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--orange); }
+  #chips { min-height: 46px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin: 6px 0 8px; }
+  .chip { height: 36px; min-width: 30px; padding: 0 10px; display: flex; align-items: center; justify-content: center; background: var(--blue); color: #06202f; font-weight: 700; font-size: 18px; border-radius: 9px; text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
+  #boxHint { color: var(--muted); font-size: 14px; }
+  #boxMsg { min-height: 20px; font-size: 14px; color: var(--orange); }
+  #boxBtns { display: flex; gap: 8px; justify-content: center; }
+  #boxBtns button { padding: 8px 18px; font-size: 14px; }
+  #overlay { position: absolute; inset: 0; background: rgba(19,26,34,.82); display: none; align-items: center; justify-content: center; text-align: center; z-index: 6; padding: 20px; }
+  #overlay.show { display: flex; }
+  #overlay h2 { margin: 0 0 8px; font-weight: 300; letter-spacing: .1em; text-transform: uppercase; color: var(--orange); }
+  .hostBar { position: absolute; right: 8px; bottom: 8px; z-index: 7; display: none; }
+  .hostBar.show { display: block; }
+  .hostBar button { padding: 8px 14px; font-size: 13px; }
+
+  /* results */
+  #resBody { flex: 1; overflow: auto; padding: 16px; }
+  #resBody .inner { margin: 0 auto; width: min(100%, 560px); }
+  #resBody h2 { margin: 6px 0 4px; font-weight: 300; letter-spacing: .12em; text-transform: uppercase; color: var(--orange); text-align: center; }
+  .hidden-words { text-align: center; color: var(--blue-soft); font-size: 14px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .wlist { list-style: none; margin: 0; padding: 0; }
+  .wlist li { display: flex; gap: 10px; align-items: center; background: var(--navy2); border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; border-left: 4px solid var(--blue); }
+  .wlist li.first { border-left-color: var(--orange); }
+  .wlist li.bad { border-left-color: var(--red); opacity: .85; }
+  .wlist li.longest { border-left-color: #ffd54f; background: #2f3b4c; }
+  .wlist .who { color: var(--muted); font-size: 13px; width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wlist .wd { flex: 1; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+  .wlist li.bad .wd { text-decoration: line-through; color: #ffb4ab; }
+  .wlist .pts { font-weight: 700; color: var(--orange); white-space: nowrap; }
+  .wlist li.bad .pts { color: var(--red); }
+  .wlist .note { font-size: 12px; color: var(--muted); }
+  .empty { color: var(--muted); text-align: center; padding: 16px; }
+
+  /* final */
+  .rank { list-style: none; padding: 0; margin: 0 0 12px; counter-reset: r; }
+  .rank li { display: flex; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--navy2); margin-bottom: 6px; align-items: center; text-align: left; }
+  .rank li::before { counter-increment: r; content: counter(r); width: 24px; color: var(--muted); font-weight: 600; }
+  .rank li:nth-child(1) { border: 1px solid var(--orange); }
+  .rank li:nth-child(1)::before { color: var(--orange); }
+  .rank li span.n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank li span.s { color: var(--blue-soft); font-weight: 600; }
+  #finalWords { text-align: left; }
+  #finalWords h3 { margin: 14px 0 6px; font-weight: 400; color: var(--blue-soft); letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- Landing -->
+<div id="sLanding" class="screen active">
+  <div class="center">
+    <h1>Wat<b>Wot</b></h1>
+    <p class="sub">Catch the falling letters and syllables. Build the word.</p>
+    <div class="card">
+      <label for="name">Your name</label>
+      <input id="name" type="text" maxlength="16" autocomplete="off" placeholder="Enter your name">
+    </div>
+    <div class="card">
+      <label for="roomIn">Join a game</label>
+      <div class="row">
+        <input id="roomIn" type="text" maxlength="5" autocomplete="off" placeholder="Room code" style="text-transform:uppercase">
+        <button id="btnJoin">Join</button>
+      </div>
+    </div>
+    <button id="btnHost" class="secondary" style="width:100%">Host a new game</button>
+    <div id="landErr" class="err"></div>
+  </div>
+</div>
+
+<!-- Lobby -->
+<div id="sLobby" class="screen">
+  <div class="center">
+    <h1>Wat<b>Wot</b></h1>
+    <div class="card">
+      <label>Room code</label>
+      <div id="lobCode" class="code"></div>
+      <div class="small" style="text-align:center">
+        <button id="btnCopy" class="secondary" style="padding:6px 12px;font-size:13px">Copy invite link</button>
+      </div>
+    </div>
+    <div class="card">
+      <label>Players (<span id="lobCount">0</span>/20)</label>
+      <ul id="lobPlayers" class="plist"></ul>
+    </div>
+    <div id="hostOpts" class="card" style="display:none">
+      <div class="small">English, German and Amazon words all count (5+ letters). Keep this tab open and in front while you host.</div>
+      <div id="dictStatus" class="small" style="margin-top:6px"></div>
+      <button id="btnRetry" class="secondary" style="display:none;width:100%;margin-top:8px">Retry loading dictionaries</button>
+      <button id="btnStart" style="width:100%;margin-top:12px" disabled>Start game</button>
+    </div>
+    <div id="lobWait" class="small">Waiting for the host to start…</div>
+  </div>
+</div>
+
+<!-- Game -->
+<div id="sGame" class="screen">
+  <div id="hud">
+    <div id="timer" class="timer">20</div>
+    <div id="roundNo" class="roundNo"></div>
+    <div id="top3" class="top3"></div>
+    <div id="you" class="you"></div>
+    <button id="btnMute" title="Sound on/off">🔊</button>
+  </div>
+  <div id="arena">
+    <div id="wordbox">
+      <div id="boxLabel">Your word</div>
+      <div id="chips"></div>
+      <div id="boxMsg"></div>
+      <div id="boxBtns">
+        <button id="btnClear" class="secondary">Clear</button>
+        <button id="btnSubmit">Submit</button>
+      </div>
+    </div>
+    <div id="overlay"><div><h2 id="ovTitle"></h2><div id="ovSub" class="small"></div></div></div>
+    <div class="hostBar"><button class="danger btnEnd">End game</button></div>
+  </div>
+</div>
+
+<!-- Round results -->
+<div id="sResults" class="screen">
+  <div class="hudbar">
+    <div id="resTimer" class="timer">10</div>
+    <div id="resRound" class="roundNo"></div>
+    <div id="top3b" class="top3"></div>
+    <div id="youb" class="you"></div>
+  </div>
+  <div id="resBody">
+    <div class="inner">
+      <h2>Time's up</h2>
+      <div id="resHidden" class="hidden-words"></div>
+      <ul id="resList" class="wlist"></ul>
+    </div>
+  </div>
+  <div class="hostBar"><button class="danger btnEnd">End game</button></div>
+</div>
+
+<!-- Final -->
+<div id="sFinal" class="screen">
+  <div class="center">
+    <h1>Final <b>Ranking</b></h1>
+    <p class="sub">Thanks for playing</p>
+    <ol id="finalOl" class="rank"></ol>
+    <div id="finalWords"></div>
+    <button id="btnNew" style="width:100%;display:none;margin-top:12px">New game</button>
+    <div id="finalWait" class="small" style="margin-top:12px">The host can start a new game.</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="words.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const ROUND_SECS = 20, BREAK_SECS = 10, MAX_PLAYERS = 20, FALL_SECS = 7, MIN_LEN = 5;
+const PTS_FIRST = 20, PTS_VALID = 15, PTS_LONGEST = 40, PTS_PENALTY = -10;
+const ID_PREFIX = 'watwot-';
+const CODE_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+/* ---------- built-in list: source of syllables, and always-valid words ---------- */
+const DICT = new Map(); // word -> {syl, cat}
+const LOCAL = new Set(); // every word in words.js (+ Amazon terms)
+for (const cat of Object.keys(WORD_DATA)) {
+  for (const w of WORD_DATA[cat]) {
+    const syl = w.toLowerCase().split('-');
+    DICT.set(syl.join(''), { syl, cat });
+    LOCAL.add(syl.join(''));
+  }
+}
+for (const w of AMAZON_TERMS) LOCAL.add(w.toLowerCase());
+
+/* ---------- helpers ---------- */
+const rnd = n => Math.floor(Math.random() * n);
+const pickOf = a => a[rnd(a.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function clean(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
+function setErr(t) { $('landErr').textContent = t || ''; }
+function genCode() { let c = ''; for (let i = 0; i < 5; i++) c += CODE_ALPHA[rnd(CODE_ALPHA.length)]; return c; }
+function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+
+/* ---------- sound (Web Audio, no files) ---------- */
+let actx = null, muted = false;
+try { muted = localStorage.getItem('wd-muted') === '1'; } catch (e) {}
+function audio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freq, dur, type, vol, delay) {
+  if (muted) return;
+  const a = audio(); if (!a) return;
+  const t0 = a.currentTime + (delay || 0);
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(vol || 0.15, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+}
+// Last 10 seconds: one tick per second, pitch falls from 880 Hz (10) to 385 Hz (1).
+function tickSound(sec) { beep(330 + sec * 55, 0.14, 'triangle', 0.2); }
+function gameOverSound() { [523, 466, 392, 311].forEach((f, i) => beep(f, 0.28, 'sawtooth', 0.12, i * 0.2)); beep(147, 0.7, 'sawtooth', 0.14, 0.85); }
+document.addEventListener('pointerdown', () => audio(), { once: true });
+
+/* ---------- session state ---------- */
+let isHost = false, peer = null, hostConn = null, roomCode = '', myId = null, myName = '', rejected = false;
+
+/* =====================================================================
+   HOST (authoritative game logic; the host browser is the server)
+   ===================================================================== */
+const H = { players: new Map(), state: 'lobby', round: 0, tiles: [], byId: new Map(), hidden: [], firstDone: false,
+            endsAt: 0, timer: null, used: new Set(), words: new Map(), subs: [], history: [], lastEnd: null };
+
+/* Full dictionaries (expanded Hunspell word lists in dict/), loaded by the host only. */
+const BIG = { en: null, de: null };
+async function loadDicts() {
+  const st = $('dictStatus'), btn = $('btnStart'), rt = $('btnRetry');
+  btn.disabled = true; rt.style.display = 'none'; st.className = 'small'; st.textContent = 'Loading dictionaries…';
+  const failed = [];
+  for (const [k, f] of [['en', 'dict/en.txt'], ['de', 'dict/de.txt']]) {
+    if (BIG[k]) continue;
+    try {
+      const r = await fetch(f, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(r.status);
+      const words = (await r.text()).split(/\r?\n/).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (words.length < 1000) throw new Error('file too small');
+      BIG[k] = new Set(words);
+    } catch (e) { failed.push(f); }
+  }
+  if (failed.length) {
+    st.className = 'err';
+    st.textContent = 'Dictionary not loaded (' + failed.join(', ') + '). Open the game over http(s), not from disk, and publish the dict/ folder next to index.html. Without it, only the built-in words would count.';
+    rt.style.display = '';
+    return;
+  }
+  st.textContent = 'Dictionaries loaded: ' + BIG.en.size.toLocaleString() + ' English and ' + BIG.de.size.toLocaleString() + ' German words.';
+  btn.disabled = false;
+}const isWord = w => w.length >= MIN_LEN && (LOCAL.has(w) || (BIG.en && BIG.en.has(w)) || (BIG.de && BIG.de.has(w)));
+
+function hSend(id, msg) {
+  if (id === 'host') { setTimeout(() => onMsg(msg), 0); return; }
+  const p = H.players.get(id);
+  if (p && p.conn && p.conn.open) { try { p.conn.send(msg); } catch (e) {} }
+}
+function hBroadcast(msg) { for (const id of H.players.keys()) hSend(id, msg); }
+function hList() {
+  return [...H.players.entries()].map(([id, p]) => ({ id, name: p.name, score: p.score }))
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}
+function hPushScores() { hBroadcast({ t: 'scores', list: hList(), state: H.state }); }
+
+function startHosting(name) {
+  const code = genCode();
+  roomCode = code;
+  peer = new Peer(ID_PREFIX + code);
+  peer.on('open', () => {
+    isHost = true; myId = 'host'; myName = name;
+    H.players.set('host', { name, score: 0, conn: null, roundWords: new Set() });
+    $('lobCode').textContent = code;
+    $('hostOpts').style.display = '';
+    $('lobWait').style.display = 'none';
+    show('sLobby');
+    loadDicts();
+    hSend('host', { t: 'sync', state: 'lobby', code, you: 'host' });
+    hPushScores();
+  });
+  peer.on('connection', conn => {
+    conn.on('data', d => hRecv(conn, d));
+    conn.on('close', () => hDrop(conn.peer));
+    conn.on('error', () => hDrop(conn.peer));
+  });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') { peer.destroy(); startHosting(name); return; }
+    setErr('Connection problem: ' + e.type);
+    if (!isHost) show('sLanding');
+  });
+}
+
+function hDrop(id) {
+  if (!H.players.has(id)) return;
+  H.players.delete(id);
+  hPushScores();
+}
+
+function hRecv(conn, d) {
+  if (!d || typeof d !== 'object') return;
+  const id = conn.peer;
+  if (d.t === 'join') {
+    if (H.players.has(id)) return;
+    if (H.players.size >= MAX_PLAYERS) { try { conn.send({ t: 'full' }); } catch (e) {} setTimeout(() => conn.close(), 300); return; }
+    H.players.set(id, { name: clean(d.name) || 'Player', score: 0, conn, roundWords: new Set() });
+    hSend(id, { t: 'sync', state: H.state, code: roomCode, you: id });
+    if (H.state === 'round') hSend(id, roundMsg());
+    if (H.state === 'break' && H.lastEnd) hSend(id, H.lastEnd);
+    if (H.state === 'final') hSend(id, finalMsg());
+    hPushScores();
+  } else if (d.t === 'word') {
+    hWord(id, d);
+  }
+}
+
+/* Judge the chosen tiles. Returns {ok, word}. word is set whenever the tile ids are legal. */
+function hJudge(ids) {
+  if (!Array.isArray(ids) || ids.length < 2 || ids.length > H.tiles.length || new Set(ids).size !== ids.length) return { ok: false, word: '', reason: 'few' };
+  let w = '';
+  for (const id of ids) { const s = typeof id === 'string' ? H.byId.get(id) : null; if (!s) return { ok: false, word: '', reason: 'few' }; w += s.text; }
+  const ok = isWord(w);
+  return { ok, word: w, reason: ok ? '' : w.length < MIN_LEN ? 'short' : 'nodict' };
+}
+const hIsRepeat = (p, w) => H.words.has(w) || p.roundWords.has(w);
+
+function hWord(id, d) {
+  const p = H.players.get(id);
+  if (!p || H.state !== 'round') return;
+  const j = hJudge(d.ids);
+  const rep = j.ok && hIsRepeat(p, j.word);
+  if (d.probe) { // live check while building, never changes scores
+    hSend(id, { t: 'check', seq: d.seq, st: !j.ok ? 'no' : rep ? 'used' : 'ok' });
+    return;
+  }
+  const sub = { pid: id, name: p.name, word: j.word, kind: 'wrong', pts: PTS_PENALTY, reason: j.reason };
+  if (j.ok && !rep) {
+    sub.kind = H.firstDone ? 'valid' : 'first';
+    sub.pts = H.firstDone ? PTS_VALID : PTS_FIRST;
+    H.firstDone = true;
+    p.roundWords.add(j.word);
+  } else if (rep) {
+    sub.kind = 'repeat';
+  }
+  p.score += sub.pts;
+  H.subs.push(sub);
+  hSend(id, { t: 'result', kind: sub.kind, pts: sub.pts, word: sub.word, reason: sub.reason });
+  hPushScores();
+}
+
+/* Round pool: syllables of an Amazon word and another word, the letters of a third word,
+   plus random letters and decoy syllables. Nothing is highlighted, so players have to work it out. */
+const VOWELS = 'eeeeaaaiiooouuäöü', CONS = 'nnnrrrtttsssllddhhccmmggbbppkkffwwvzj';
+function hMakeRound() {
+  const free = (w, e) => w.length >= MIN_LEN && !H.used.has(w) && !H.words.has(w);
+  const build = () => {
+    const all = [...DICT.entries()];
+    const A = all.filter(([w, e]) => e.cat === 'amazon' && e.syl.length <= 3 && free(w, e));
+    const B = all.filter(([w, e]) => e.cat !== 'amazon' && e.syl.length <= 3 && free(w, e));
+    const C = all.filter(([w, e]) => e.cat !== 'amazon' && w.length <= 7 && free(w, e));
+    if (!A.length || !B.length || C.length < 2) return null;
+    const a = pickOf(A); let b = pickOf(B), c = pickOf(C);
+    for (let i = 0; i < 20 && b[0] === a[0]; i++) b = pickOf(B);
+    for (let i = 0; i < 20 && (c[0] === b[0] || c[0] === a[0]); i++) c = pickOf(C);
+    return [a, b, c];
+  };
+  let picked = build();
+  if (!picked) { H.used.clear(); picked = build(); }
+  const [a, b, c] = picked;
+  H.used.add(a[0]); H.used.add(b[0]); H.used.add(c[0]);
+  const texts = [...a[1].syl, ...b[1].syl, ...[...c[0]]];
+  for (let i = 0; i < 2; i++) texts.push(pickOf([...VOWELS]));
+  for (let i = 0; i < 3; i++) texts.push(pickOf([...CONS]));
+  const taken = new Set([a[0], b[0], c[0]]);
+  const pool = [...DICT.entries()].filter(([w]) => !taken.has(w));
+  for (let i = 0, guard = 0; i < 3 && guard < 200; guard++) {
+    const s = pickOf(pickOf(pool)[1].syl);
+    if (s.length > 1 && !texts.includes(s)) { texts.push(s); i++; }
+  }
+  shuffle(texts);
+  H.tiles = texts.map((text, i) => ({ id: 't' + i, text }));
+  H.byId = new Map(H.tiles.map(t => [t.id, t]));
+  H.hidden = [a[1].syl.join('·'), b[1].syl.join('·'), [...c[0]].join('')];
+}
+
+function roundMsg() {
+  return { t: 'round', n: H.round, secs: Math.max(1, Math.round((H.endsAt - Date.now()) / 1000)), tiles: H.tiles };
+}
+
+function hStartRound() {
+  clearTimeout(H.timer);
+  H.round++; H.state = 'round'; H.firstDone = false; H.subs = [];
+  for (const p of H.players.values()) p.roundWords = new Set();
+  hMakeRound();
+  H.endsAt = Date.now() + ROUND_SECS * 1000;
+  hBroadcast(roundMsg());
+  hPushScores();
+  H.timer = setTimeout(hEndRound, ROUND_SECS * 1000);
+}
+
+// Score the longest word, store the round in the history and remember its words.
+function hCloseRound() {
+  let best = null;
+  for (const s of H.subs) {
+    if ((s.kind === 'first' || s.kind === 'valid') && (!best || s.word.length > best.word.length)) best = s;
+  }
+  let longest = null;
+  if (best) {
+    best.longest = true;
+    const p = H.players.get(best.pid);
+    if (p) p.score += PTS_LONGEST;
+    longest = { name: best.name, word: best.word, pts: PTS_LONGEST };
+  }
+  for (const s of H.subs) if ((s.kind === 'first' || s.kind === 'valid') && !H.words.has(s.word)) H.words.set(s.word, { round: H.round, by: s.name });
+  const rec = { n: H.round, hidden: H.hidden, longest, subs: H.subs.map(s => ({ name: s.name, word: s.word, kind: s.kind, pts: s.pts, reason: s.reason, longest: !!s.longest })) };
+  H.history.push(rec);
+  H.lastEnd = Object.assign({ t: 'roundEnd', next: BREAK_SECS }, rec);
+}
+
+function hEndRound() {
+  if (H.state !== 'round') return;
+  clearTimeout(H.timer);
+  H.state = 'break';
+  hCloseRound();
+  hBroadcast(H.lastEnd);
+  hPushScores();
+  H.timer = setTimeout(hStartRound, BREAK_SECS * 1000);
+}
+
+function finalMsg() { return { t: 'final', list: hList(), rounds: H.history }; }
+function hEndGame() {
+  clearTimeout(H.timer);
+  if (H.state === 'round') hCloseRound();
+  H.state = 'final';
+  hPushScores();
+  hBroadcast(finalMsg());
+}
+
+function hNewGame() {
+  clearTimeout(H.timer);
+  H.state = 'lobby'; H.round = 0; H.used.clear(); H.words.clear(); H.history = []; H.subs = []; H.lastEnd = null;
+  for (const p of H.players.values()) { p.score = 0; p.roundWords = new Set(); }
+  hBroadcast({ t: 'sync', state: 'lobby', code: roomCode, you: null });
+  hPushScores();
+}
+
+/* =====================================================================
+   CLIENT (every player including the host)
+   ===================================================================== */
+function send(msg) {
+  if (isHost) { hRecv({ peer: 'host' }, msg); } else if (hostConn && hostConn.open) { hostConn.send(msg); }
+}
+
+function joinGame(name, code) {
+  roomCode = code;
+  let opened = false;
+  peer = new Peer();
+  const fail = t => { setErr(t); try { peer.destroy(); } catch (e) {} show('sLanding'); };
+  const to = setTimeout(() => { if (!opened) fail('Could not connect. Check the code and try again.'); }, 15000);
+  peer.on('open', () => {
+    hostConn = peer.connect(ID_PREFIX + code, { reliable: true });
+    hostConn.on('open', () => { opened = true; clearTimeout(to); myName = name; hostConn.send({ t: 'join', name }); });
+    hostConn.on('data', onMsg);
+    hostConn.on('close', () => { if (!isHost && !rejected) { alert('The host closed the game.'); location.href = location.pathname; } });
+  });
+  peer.on('error', e => { clearTimeout(to); fail(e.type === 'peer-unavailable' ? 'Room not found.' : 'Connection problem: ' + e.type); });
+}
+
+/* ---- client round state ---- */
+const R = { active: false, tiles: [], built: [], endsAt: 0, pending: false, seq: 0, items: [], t0: 0, W: 0, Hh: 0, span: 0, speed: 0, lastTick: 0 };
+let lastList = [], breakTimer = null, raf = 0;
+
+function onMsg(m) {
+  if (!m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'sync':
+      if (m.you) myId = m.you;
+      roomCode = m.code;
+      R.active = false; clearInterval(breakTimer);
+      if (m.state === 'lobby') { $('lobCode').textContent = m.code; show('sLobby'); }
+      else if (m.state === 'final') show('sFinal');
+      else if (m.state === 'break') { showResultsWaiting(); }
+      else { show('sGame'); overlay('Joining', 'The round is starting…'); }
+      break;
+    case 'full': rejected = true; setErr('This room is full (20 players).'); show('sLanding'); break;
+    case 'scores': lastList = m.list; renderScores(); break;
+    case 'round': startRoundUI(m); break;
+    case 'roundEnd': endRoundUI(m); break;
+    case 'check': onCheck(m); break;
+    case 'result': onResult(m); break;
+    case 'final': showFinal(m); break;
+  }
+}
+
+function renderScores() {
+  const ul = $('lobPlayers'); ul.textContent = '';
+  for (const p of lastList) { const li = document.createElement('li'); li.textContent = p.name; ul.appendChild(li); }
+  $('lobCount').textContent = lastList.length;
+  for (const [top, you] of [['top3', 'you'], ['top3b', 'youb']]) {
+    const t3 = $(top); t3.textContent = '';
+    lastList.slice(0, 3).forEach((p, i) => {
+      const d = document.createElement('div'); d.className = 'pill' + (i === 0 ? ' gold' : '');
+      d.textContent = (i + 1) + '. ' + p.name + ' ' + p.score; t3.appendChild(d);
+    });
+    const idx = lastList.findIndex(p => p.id === myId);
+    if (idx >= 0) $(you).textContent = 'You: #' + (idx + 1) + ' · ' + lastList[idx].score + ' pts';
+  }
+}
+
+function overlay(title, sub) {
+  $('ovTitle').textContent = title; $('ovSub').textContent = sub || '';
+  $('overlay').classList.add('show');
+}
+function setHostBars() { document.querySelectorAll('.hostBar').forEach(b => b.classList.toggle('show', isHost)); }
+
+function startRoundUI(m) {
+  clearInterval(breakTimer);
+  show('sGame');
+  $('overlay').classList.remove('show');
+  R.active = true; R.tiles = m.tiles; R.built = []; R.pending = false; R.seq = 0; R.lastTick = 0;
+  R.endsAt = performance.now() + m.secs * 1000;
+  $('roundNo').textContent = 'Round ' + m.n;
+  $('timer').textContent = m.secs; $('timer').classList.remove('low');
+  setHostBars();
+  buildTiles();
+  renderBox();
+  layoutRain();
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+}
+
+/* ---- rain ---- */
+function buildTiles() {
+  const arena = $('arena');
+  arena.querySelectorAll('.tile').forEach(n => n.remove());
+  R.items = R.tiles.map(s => {
+    const el = document.createElement('div');
+    el.className = 'tile' + (s.text.length === 1 ? ' letter' : '');
+    el.textContent = s.text;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); take(s.id); });
+    arena.appendChild(el);
+    return { id: s.id, el, w: el.offsetWidth, slot: 0, phase: 0 };
+  });
+}
+
+function layoutRain() {
+  const arena = $('arena');
+  R.W = arena.clientWidth; R.Hh = arena.clientHeight;
+  R.span = R.Hh + 50; R.speed = R.span / FALL_SECS;
+  const n = R.items.length;
+  // Neighbours in height get far-apart columns so tiles rarely overlap.
+  let stride = Math.max(2, Math.round(n * 0.38)); while (gcd(stride, n) !== 1) stride++;
+  shuffle(R.items.slice()).forEach((it, i) => {
+    it.slot = ((i * stride) % n) / Math.max(1, n - 1);
+    it.phase = (i / n) * R.span;
+  });
+  R.t0 = performance.now();
+}
+
+function frame(now) {
+  if (!R.active) return;
+  const left = Math.min(ROUND_SECS, Math.max(0, Math.ceil((R.endsAt - now) / 1000)));
+  const tm = $('timer');
+  if (tm.textContent !== String(left)) {
+    tm.textContent = left; tm.classList.toggle('low', left <= 10);
+    if (left >= 1 && left <= 10 && left !== R.lastTick) { R.lastTick = left; tickSound(left); }
+  }
+  const t = (now - R.t0) / 1000;
+  for (const it of R.items) {
+    const y = ((it.phase + t * R.speed) % R.span) - 46;
+    const x = 4 + it.slot * Math.max(0, R.W - it.w - 8);
+    it.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+  }
+  raf = requestAnimationFrame(frame);
+}
+window.addEventListener('resize', () => { if (R.active) layoutRain(); });
+
+/* ---- word box ---- */
+const tileText = id => (R.tiles.find(s => s.id === id) || {}).text || '';
+function take(id) {
+  if (!R.active || R.pending || R.built.includes(id)) return;
+  R.built.push(id); changed();
+}
+function untake(id) {
+  if (!R.active || R.pending) return;
+  R.built = R.built.filter(x => x !== id); changed();
+}
+function changed() {
+  renderBox();
+  setMsg(''); $('wordbox').classList.remove('valid');
+  // live check on the host, no penalty
+  if (R.built.length >= 2) send({ t: 'word', ids: R.built.slice(), probe: true, seq: ++R.seq }); else R.seq++;
+}
+function renderBox() {
+  const chips = $('chips'); chips.textContent = '';
+  if (!R.built.length) { const h = document.createElement('div'); h.id = 'boxHint'; h.textContent = 'Tap letters and syllables to build a word'; chips.appendChild(h); }
+  for (const id of R.built) {
+    const c = document.createElement('div'); c.className = 'chip'; c.textContent = tileText(id);
+    c.addEventListener('pointerdown', e => { e.preventDefault(); untake(id); });
+    chips.appendChild(c);
+  }
+  for (const it of R.items) it.el.classList.toggle('hidden', R.built.includes(it.id));
+  $('btnSubmit').disabled = R.pending || !R.built.length;
+  $('btnClear').disabled = R.pending || !R.built.length;
+}
+function setMsg(t) { $('boxMsg').textContent = t; }
+
+function onCheck(m) {
+  if (m.seq !== R.seq || !R.active) return;
+  $('wordbox').classList.toggle('valid', m.st === 'ok');
+  setMsg(m.st === 'ok' ? '✔ Valid word. Submit it!' : m.st === 'used' ? 'Already used, submitting costs 10' : '');
+}
+
+function onResult(m) {
+  const box = $('wordbox');
+  R.pending = false; R.built = []; renderBox();
+  box.classList.remove('valid');
+  const w = m.word ? m.word.toUpperCase() : '';
+  if (m.kind === 'first' || m.kind === 'valid') {
+    box.classList.add('valid'); setTimeout(() => box.classList.remove('valid'), 900);
+    setMsg('✔ ' + w + '  +' + m.pts);
+  } else {
+    box.classList.remove('bad'); void box.offsetWidth; box.classList.add('bad');
+    setMsg((m.kind === 'repeat' ? 'Already used: ' + w : (REASON_TEXT[m.reason] || 'Not a word')) + '  ' + String(m.pts).replace('-', '−'));
+  }
+}
+
+/* ---- round results (separate UI) ---- */
+const KIND_TEXT = { first: 'first word', valid: '', wrong: 'not a word', repeat: 'already used' };
+const REASON_TEXT = { few: 'use at least 2 tiles', short: 'under 5 letters', nodict: 'not in the dictionaries' };
+function wordRow(s) {
+  const li = document.createElement('li');
+  li.className = s.kind === 'first' ? 'first' : (s.kind === 'wrong' || s.kind === 'repeat') ? 'bad' : '';
+  const who = document.createElement('span'); who.className = 'who'; who.textContent = s.name;
+  const wd = document.createElement('span'); wd.className = 'wd'; wd.textContent = s.word || '(incomplete)';
+  const note = s.kind === 'wrong' ? (REASON_TEXT[s.reason] || KIND_TEXT.wrong) : (KIND_TEXT[s.kind] || '');
+  const pts = document.createElement('span'); pts.className = 'pts';
+  pts.textContent = (s.pts > 0 ? '+' : '') + String(s.pts).replace('-', '−');
+  li.append(who, wd);
+  if (note) { const n = document.createElement('span'); n.className = 'note'; n.textContent = note; li.appendChild(n); }
+  li.appendChild(pts);
+  return li;
+}
+
+function showResultsWaiting() {
+  show('sResults'); setHostBars();
+  $('resRound').textContent = ''; $('resTimer').textContent = '…'; $('resHidden').textContent = '';
+  const ul = $('resList'); ul.textContent = ''; const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Next round starts soon…'; ul.appendChild(e);
+}
+
+function endRoundUI(m) {
+  R.active = false; cancelAnimationFrame(raf); clearInterval(breakTimer);
+  gameOverSound();
+  show('sResults'); setHostBars();
+  $('resRound').textContent = 'Round ' + m.n;
+  $('resHidden').textContent = 'Hidden in the rain: ' + m.hidden.join('   ·   ');
+  const ul = $('resList'); ul.textContent = '';
+  if (!m.subs.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Nobody submitted a word.'; ul.appendChild(e); }
+  for (const s of m.subs) {
+    ul.appendChild(wordRow(s));
+    if (s.longest) {
+      const li = document.createElement('li'); li.className = 'longest';
+      const who = document.createElement('span'); who.className = 'who'; who.textContent = '★ Longest word';
+      const wd = document.createElement('span'); wd.className = 'wd'; wd.textContent = s.name + ' · ' + s.word;
+      const pts = document.createElement('span'); pts.className = 'pts'; pts.textContent = '+' + m.longest.pts;
+      li.append(who, wd, pts); ul.appendChild(li);
+    }
+  }
+  let left = m.next;
+  const upd = () => { $('resTimer').textContent = left; $('resTimer').classList.toggle('low', left <= 3); };
+  upd();
+  breakTimer = setInterval(() => { left = Math.max(0, left - 1); upd(); }, 1000);
+}
+
+/* ---- final ---- */
+function showFinal(m) {
+  R.active = false; cancelAnimationFrame(raf); clearInterval(breakTimer);
+  const ol = $('finalOl'); ol.textContent = '';
+  for (const p of m.list) {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = p.name;
+    const s = document.createElement('span'); s.className = 's'; s.textContent = p.score;
+    li.append(n, s); ol.appendChild(li);
+  }
+  const fw = $('finalWords'); fw.textContent = '';
+  for (const r of m.rounds || []) {
+    const h = document.createElement('h3'); h.textContent = 'Round ' + r.n; fw.appendChild(h);
+    const ul = document.createElement('ul'); ul.className = 'wlist';
+    if (!r.subs.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No words'; fw.appendChild(e); }
+    for (const s of r.subs) ul.appendChild(wordRow(s));
+    fw.appendChild(ul);
+  }
+  $('btnNew').style.display = isHost ? '' : 'none';
+  $('finalWait').style.display = isHost ? 'none' : '';
+  show('sFinal');
+}
+
+/* =====================================================================
+   UI wiring
+   ===================================================================== */
+const params = new URLSearchParams(location.search);
+if (params.get('room')) $('roomIn').value = String(params.get('room')).toUpperCase().slice(0, 5);
+try { $('name').value = localStorage.getItem('wd-name') || ''; } catch (e) {}
+$('btnMute').textContent = muted ? '🔇' : '🔊';
+
+function readName() {
+  const n = clean($('name').value);
+  if (!n) { setErr('Please enter your name.'); $('name').focus(); return null; }
+  try { localStorage.setItem('wd-name', n); } catch (e) {}
+  return n;
+}
+function needPeer() { if (typeof Peer === 'undefined') { setErr('Could not load the connection library. Check your internet connection.'); return false; } return true; }
+
+$('btnHost').onclick = () => { setErr(''); audio(); const n = readName(); if (n && needPeer()) startHosting(n); };
+$('btnJoin').onclick = () => {
+  setErr(''); audio(); const n = readName(); if (!n || !needPeer()) return;
+  const c = $('roomIn').value.trim().toUpperCase();
+  if (c.length !== 5) { setErr('Enter the 5-character room code.'); return; }
+  joinGame(n, c);
+};
+$('btnCopy').onclick = () => {
+  const url = location.origin + location.pathname + '?room=' + roomCode;
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { $('btnCopy').textContent = 'Copied!'; }, () => prompt('Invite link:', url));
+};
+$('btnRetry').onclick = loadDicts;
+$('btnStart').onclick = () => { if (H.state === 'lobby') hStartRound(); };
+document.querySelectorAll('.btnEnd').forEach(b => { b.onclick = () => { if (confirm('End the game and show the final ranking?')) hEndGame(); }; });
+$('btnNew').onclick = hNewGame;
+$('btnMute').onclick = () => {
+  muted = !muted; $('btnMute').textContent = muted ? '🔇' : '🔊';
+  try { localStorage.setItem('wd-muted', muted ? '1' : '0'); } catch (e) {}
+};
+$('btnClear').onclick = () => { if (R.active && !R.pending) { R.built = []; changed(); } };
+$('btnSubmit').onclick = () => {
+  if (!R.active || R.pending || !R.built.length) return;
+  R.pending = true; renderBox(); setMsg('Checking…');
+  send({ t: 'word', ids: R.built.slice() });
+};
+})();
+</script>
+</body>
+</html>
